@@ -2,9 +2,6 @@
 
 > **PM Accelerator mission.** By making industry-leading tools and education available to individuals from all backgrounds, we level the playing field for future PM leaders. This is the PM Accelerator motto, as we grant aspiring and experienced PMs what they need most – Access. We introduce you to industry leaders, surround you with the right PM ecosystem, and discover the new world of AI product management skills.
 
-Technical assessment: forecasting and analysing global daily weather. Both the **basic** and **advanced** requirements are completed.
-The full write-up, with every figure and table, is in **[REPORT.md](REPORT.md)** (also as self-contained [REPORT.html](REPORT.html)).
-
 ## Highlights
 
 | Result | Value |
