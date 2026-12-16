@@ -1,0 +1,5 @@
+,weight
+SeasonalNaive,0.0
+Harmonic,0.846335193251456
+SARIMAX,0.15366480674854407
+LightGBM,0.0

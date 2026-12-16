@@ -1,0 +1,24 @@
+step,detail,rows_or_cells
+load,"raw shape 170,928 x 41",170928.0
+missing,null values in raw file,0.0
+country_labels,non-English / inconsistent country labels harmonised,9067.0
+continent,continent derived from country; unmapped rows,0.0
+corrupt_names,rows with spreadsheet-corrupted location name (#NAME?) dropped,1.0
+duplicates,"duplicate (location, timestamp) rows dropped",1.0
+sparse_locations,locations with <30 observations dropped (47 locations),264.0
+redundant_columns,dropped 14 redundant/unit-duplicate columns,
+impossible_value,"temperature_celsius outside [-90,60] set to NaN",1.0
+impossible_value,"feels_like_celsius outside [-90,70] set to NaN",1.0
+impossible_value,"pressure_mb outside [850,1090] set to NaN",12.0
+impossible_value,"wind_kph outside [0,250] set to NaN",3.0
+impossible_value,"gust_kph outside [0,350] set to NaN",1.0
+sentinel,air_quality_Carbon_Monoxide negative / -9999 sentinel set to NaN,1.0
+sentinel,air_quality_Sulphur_dioxide negative / -9999 sentinel set to NaN,1.0
+sentinel,air_quality_PM10 negative / -9999 sentinel set to NaN,2.0
+corrupted_day,2026-08-17: cross-location mean deviation from trailing median -6.2 degC (threshold from training dates only); temperature fields reset to NaN and re-imputed causally,194.0
+corrupted_day_detector,"causal detector (trailing 7-obs median, threshold from dates < 2026-01-16): 1 day(s) flagged",
+imputation,"missing cells forward-filled within location (limit 5), then training-period location median, then training-period global median; remaining NaN: 0",410.0
+features,"added date parts, hemisphere, latitude band, hemisphere-aware season, log1p of skewed air-quality columns",
+leakage_control,"diurnal correction fitted only on rows before 2026-01-16 (118,263 rows); applied to all rows",118263.0
+diurnal_correction,temperature_adj = temperature minus estimated diurnal effect of snapshot hour (per latitude band); mean |adjustment| = 1.90 degC,
+save,"clean shape 170,662 x 47; 227 locations, 186 countries",170662.0

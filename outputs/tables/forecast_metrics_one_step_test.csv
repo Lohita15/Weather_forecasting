@@ -1,0 +1,16 @@
+target,model,MAE,RMSE,R2,Bias,MAPE_%
+temperature,Persistence,0.229,0.3,0.921,0.038,0.952
+temperature,Ridge,0.227,0.292,0.925,0.069,0.941
+temperature,LightGBM,0.237,0.295,0.924,0.024,0.984
+temperature,SARIMAX,0.229,0.292,0.926,0.076,0.95
+temperature,Ensemble_Avg,0.225,0.285,0.929,0.056,0.935
+precipitation,Persistence,0.062,0.093,-0.719,0.001,
+precipitation,Ridge,0.051,0.072,-0.027,0.009,
+precipitation,LightGBM,0.048,0.071,-0.013,0.0,
+precipitation,SARIMAX,0.049,0.071,-0.008,0.006,
+precipitation,Ensemble_Avg,0.049,0.071,0.001,0.005,
+temperature_raw,Persistence,0.269,0.344,0.902,0.04,1.192
+temperature_raw,Ridge,0.257,0.324,0.913,0.024,1.142
+temperature_raw,LightGBM,0.281,0.349,0.899,0.136,1.251
+temperature_raw,SARIMAX,0.263,0.327,0.911,0.02,1.169
+temperature_raw,Ensemble_Avg,0.254,0.323,0.913,0.06,1.124

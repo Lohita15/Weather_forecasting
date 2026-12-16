@@ -1,0 +1,9 @@
+,next_day_temp_change,log_pm25
+R2,0.1815,0.4943
+MAE,1.4541,0.4639
+R2_level_model,0.9408,
+R2_level_persistence,0.9276,
+MAE_level_model,1.4541,
+MAE_level_persistence,1.5545,
+n_train,117463.0,
+n_test,50586.0,

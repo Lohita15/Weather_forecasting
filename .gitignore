@@ -1,0 +1,6 @@
+data/raw/*.csv
+data/processed/*.parquet
+outputs/tables/anomaly_flags.parquet
+__pycache__/
+.ipynb_checkpoints/
+*.pyc

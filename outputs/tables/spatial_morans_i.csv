@@ -1,0 +1,7 @@
+variable,morans_I,p_value
+temp,0.633,0.002
+precip,0.561,0.002
+hum,0.686,0.002
+pm25,0.296,0.002
+wind,0.363,0.002
+pres,0.581,0.002

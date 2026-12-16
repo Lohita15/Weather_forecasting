@@ -1,0 +1,9 @@
+condition_text,anomaly_rate_pct,n_obs
+Moderate rain,11.07,1147
+Light rain,9.8,4804
+Moderate or heavy rain with thunder,6.69,1210
+Light rain shower,3.41,4809
+Overcast,2.62,10153
+Clear,2.23,9600
+Cloudy,2.2,2592
+Patchy rain nearby,2.04,16139

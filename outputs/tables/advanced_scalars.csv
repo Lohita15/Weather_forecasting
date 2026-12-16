@@ -1,0 +1,8 @@
+,value
+rain_lower_pm25_share,0.8761061946902655
+rain_median_log_diff,-0.2568322904014855
+rain_pm25_pct_change,-25.139883873013847
+lat_slope_C_per_deg,-0.3041144545276
+lat_r2,0.5795895552701232
+kmeans_k,6.0
+silhouette,0.28541633168138436

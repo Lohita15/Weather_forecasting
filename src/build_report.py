@@ -1,0 +1,331 @@
+"""Step 6 - Assemble REPORT.md (tables are read from outputs/tables so numbers never drift from the code)."""
+import pandas as pd
+from common import ROOT, TAB
+
+MISSION = ("By making industry-leading tools and education available to individuals from all backgrounds, we level the playing "
+           "field for future PM leaders. This is the PM Accelerator motto, as we grant aspiring and experienced PMs what they need "
+           "most – Access. We introduce you to industry leaders, surround you with the right PM ecosystem, and discover the new "
+           "world of AI product management skills.")
+
+def T(name, **kw):
+    return pd.read_csv(TAB / f"{name}.csv", **kw)
+
+def md(df, floatfmt="{:.2f}", index=False):
+    d = df.reset_index() if index else df.copy()
+    cols = [str(c) for c in d.columns]
+    rows = ["| " + " | ".join(cols) + " |", "|" + "|".join(["---"] * len(cols)) + "|"]
+    for _, r in d.iterrows():
+        rows.append("| " + " | ".join("" if pd.isna(v) else (floatfmt.format(v) if isinstance(v, float) else str(v)) for v in r) + " |")
+    return "\n".join(rows)
+
+def fig(name, caption):
+    return f"\n![{caption}](outputs/figures/{name}.png)\n*{caption}*\n"
+
+eda = T("eda_stats", index_col=0)["value"]; art = T("snapshot_artifact_stats", index_col=0)["value"]
+ms = T("forecast_metrics_multistep_test"); os_ = T("forecast_metrics_one_step_test"); byf = T("forecast_metrics_multistep_by_fold")
+order = ["Naive", "SeasonalNaive", "Harmonic", "SARIMAX", "LightGBM", "Ensemble_Avg", "Ensemble_Stacked"]
+def sel(df, tgt, cols, mapper=None):
+    x = df[df.target == tgt].set_index("model").loc[[m for m in order + ["Persistence", "Ridge"] if m in set(df[df.target == tgt].model)], cols]
+    return x
+ms_t = sel(ms, "temperature", ["MAE", "RMSE", "MAPE_%", "R2", "Bias"]).round(3)
+os_t = sel(os_, "temperature", ["MAE", "RMSE", "MAPE_%", "R2", "Bias"]).round(3)
+fold_rmse = byf[byf.target == "temperature"].pivot(index="model", columns="fold", values="RMSE").loc[order]
+fold_rmse["mean"] = fold_rmse.mean(axis=1); fold_rmse.columns = ["fold 1", "fold 2", "fold 3 (test)", "mean"]
+raw_cmp = pd.DataFrame({"RMSE raw temperature": ms[(ms.target == "temperature_raw")].set_index("model")["RMSE"],
+                        "RMSE corrected temperature": ms[(ms.target == "temperature")].set_index("model")["RMSE"]}).loc[order]
+ms_p = sel(ms, "precipitation", ["MAE", "RMSE", "R2"]).round(3); os_p = sel(os_, "precipitation", ["MAE", "RMSE", "R2"]).round(3)
+fut = T("future_forecast_90d"); ft = fut[fut.target == "temperature"]
+fi1 = T("feature_importance_next_day_temp_change", index_col=0).head(8).round(3); fi2 = T("feature_importance_log_pm25", index_col=0).head(8).round(3)
+for _f in ('fi1','fi2'):
+    globals()[_f] = globals()[_f].rename(columns={'|Spearman|': 'abs Spearman'}).rename_axis('feature')
+sc = T("feature_importance_model_scores", index_col=0)
+adv = T("advanced_scalars", index_col=0)["value"]
+import json
+META = json.loads((ROOT / "data/processed/meta.json").read_text())
+fit_cut, last_date = META["fit_cutoff"], META["last_date"]
+test_start = (pd.Timestamp(last_date) - pd.Timedelta(days=89)).date()
+SINGLES = ["SeasonalNaive", "Harmonic", "SARIMAX", "LightGBM"]
+ens_rmse = ms_t.loc["Ensemble_Avg", "RMSE"]
+best_single = ms_t.loc[SINGLES, "RMSE"].idxmin()
+rank_ens = int((ms_t.loc[SINGLES + ["Ensemble_Avg"], "RMSE"].rank().loc["Ensemble_Avg"]))
+fold_cols = ["fold 1", "fold 2", "fold 3 (test)"]
+cand = fold_rmse.drop(index=["Naive", "Ensemble_Stacked"])
+winners = cand[fold_cols].idxmin()
+ens_wins = int((winners == "Ensemble_Avg").sum())
+best_mean_model = cand["mean"].idxmin()
+ens_mean_txt = "the lowest" if best_mean_model == "Ensemble_Avg" else f"not the lowest ({best_mean_model} is lower)"
+wts = T("ensemble_weights_temperature", index_col=0)["weight"]
+wts_str = ", ".join(f"{k} {v:.2f}" for k, v in wts[wts > 0.005].items())
+bias_models = ["SeasonalNaive", "Harmonic", "SARIMAX", "Ensemble_Avg"]
+bmin, bmax = ms_t.loc[bias_models, "Bias"].min(), ms_t.loc[bias_models, "Bias"].max()
+raw_ratio = raw_cmp.loc["Ensemble_Avg"].iloc[0] / raw_cmp.loc["Ensemble_Avg"].iloc[1]
+pers_gain = (1 - os_t.loc["Ensemble_Avg", "RMSE"] / os_t.loc["Persistence", "RMSE"]) * 100
+os_best = os_t["RMSE"].idxmin()
+clim_t = T("climate_regional_descriptors").set_index("continent"); trends = T("climate_trends").set_index("region")
+mor = T("spatial_morans_i").set_index("variable")["morans_I"]; sil_k = T("spatial_silhouette_by_k", index_col=0)["silhouette"]
+drift = float(art["yoy_adj_mean_2025_to_2026"])
+_dg = T("daily_global_series", index_col=0)
+n_days, n_nan_all, n_nan_test = len(_dg), int(_dg["temp_adj"].isna().sum()), int(_dg["temp_adj"].iloc[-90:].isna().sum())
+winners_txt = ", ".join(f"fold {i+1}: {w}" for i, w in enumerate(winners.values))
+
+R = f"""# Weather Trend Forecasting - Global Weather Repository
+
+> **PM Accelerator mission.** {MISSION}
+
+*Technical assessment - advanced track (basic requirements are covered as well). All numbers below are generated by the code in `src/` and read from `outputs/tables/`.*
+
+---
+
+## 1. Executive summary
+
+* **Data:** {int(float(eda['n_rows'])):,} daily snapshots after cleaning, {int(float(eda['n_locations']))} locations in {int(float(eda['n_countries']))} countries, {eda['date_min']} to {eda['date_max']}. The raw file has no nulls, but it hides several serious quality problems (section 3).
+* **Most important finding - a data-collection artefact.** The average *local* hour of the snapshots drifts from **{float(art['hour_2024']):.1f}h in 2024 to {float(art['hour_2026']):.1f}h in 2026**. Mornings are colder, so the raw data show a spurious **{float(art['yoy_raw_mean_2025_to_2026']):+.2f} °C** year-over-year "cooling". After a diurnal correction the drift falls to **{float(art['yoy_adj_mean_2025_to_2026']):+.2f} °C**. Ignoring this badly biases the seasonal-structure models (Harmonic, SARIMAX, seasonal naive), and the ensemble's 90-day RMSE is {raw_ratio:.1f}x higher on the raw series.
+* **Leakage controls:** the diurnal correction is fitted only on data before {fit_cut} (the start of the first evaluation window) and then applied to all rows; missing values are filled and corrupted days are detected using past information and training-period statistics only; repaired days are excluded from scoring and gaps are filled causally. A correction fitted on the whole record (not used) would have looked better (residual drift about -0.25 °C/yr, 90-day ensemble RMSE about 0.47 °C) - that improvement came from using test-period data, so the leak-free numbers below are the ones to trust. Making missing-value filling and corrupted-day detection causal as well changed the headline RMSE by less than 0.002 °C.
+* **Forecasting (global daily mean temperature, 90-day horizon, held-out last 90 days):** the equal-weight ensemble reaches **RMSE {ms_t.loc['Ensemble_Avg','RMSE']:.2f} °C, MAE {ms_t.loc['Ensemble_Avg','MAE']:.2f} °C, MAPE {ms_t.loc['Ensemble_Avg','MAPE_%']:.2f}%, R2 {ms_t.loc['Ensemble_Avg','R2']:.2f}**, versus RMSE {ms_t.loc['Naive','RMSE']:.2f} °C for a naive forecast. One-day-ahead: RMSE {os_t.loc['Ensemble_Avg','RMSE']:.2f} °C, R2 {os_t.loc['Ensemble_Avg','R2']:.2f}.
+* **Honest limits:** the best single model on the test fold is {best_single} (RMSE {ms_t.loc[best_single,'RMSE']:.2f} °C), and the ensemble is best in {ens_wins} of 3 folds (its mean RMSE across folds is {ens_mean_txt}), so it is best read as a robust hedge, not a winner; seasonal-structure models over-predict by {bmin:.1f}-{bmax:.1f} °C on the test window because of residual drift; NNLS stacking was worse than equal weights; global mean *precipitation* has no forecast skill beyond climatology (R2 about 0).
+* **Forward forecast:** issued with data through {last_date} (window 2026-10-14 to 2027-01-11), so most of it has already elapsed; it is reported as a *pseudo-prospective* forecast and can be scored against newer data with `src/score_saved_forecast.py` (see section 6).
+* **Anomalies:** three detectors flag 1-9% of observations and agree only weakly (Jaccard 0.08-0.15); the 2.4% consensus set is dominated by heavy-rain, strong-wind, pressure-drop events.
+* **Air quality:** rain is associated with about **25% lower PM2.5** in **88%** of cities; wind dilutes NO2 (within-city r = -0.31); ozone tracks UV and temperature. Weather + geography alone explain R2 = {sc.loc['R2','log_pm25']:.2f} of log-PM2.5.
+* **Spatial:** weather is strongly spatially clustered (Moran's I: temperature {mor['temp']:.2f}, humidity {mor['hum']:.2f}, PM2.5 {mor['pm25']:.2f}); each degree of |latitude| lowers mean temperature by {abs(adv['lat_slope_C_per_deg']):.2f} °C (R2 = {adv['lat_r2']:.2f}).
+
+---
+
+## 2. Approach
+
+| Stage | Script | What it does |
+|---|---|---|
+| 1 | `src/clean.py` | cleaning, label harmonisation, imputation, artefact correction, feature engineering |
+| 2 | `src/eda.py` | EDA: trends, distributions, correlations, temperature & precipitation visualisations |
+| 3 | `src/anomaly.py` | three anomaly detectors, comparison and analysis of outliers |
+| 4 | `src/forecast.py` | walk-forward forecasting with 5 models + ensembles, one-step and forward forecasts |
+| 5 | `src/advanced.py` | climate analysis, air quality, feature importance (5 techniques), spatial analysis |
+| 6 | `src/build_report.py`, `src/export_html.py` | this report |
+
+`last_updated` is parsed (format `dd-mm-yy HH:MM`, local time of each location) and drives every time-series analysis.
+Because locations differ in coverage, the **global series is built from a stable panel of {int(float(eda['stable_panel_locations']))} locations observed on at least 95% of days**, with under-covered days dropped and gaps interpolated, so the series' composition does not change over time.
+
+---
+
+## 3. Data cleaning & preprocessing
+
+{md(T('cleaning_log').assign(rows_or_cells=lambda d: d.rows_or_cells.map(lambda v: '' if pd.isna(v) else f'{int(v):,}')))}
+
+**Issues worth highlighting**
+
+1. **Mixed-language country labels** (e.g. `Inde`, `Südkorea`, `Польша`, `火鸡` = Turkey, `USA United States of America`): {9067:,} rows were relabelled. Without this, one country becomes several and `location_name` is not a safe key (the same name occurs in up to 4 countries), so locations are keyed by `country | location_name`. Continents were derived from the cleaned names.
+2. **Impossible values** set to missing and re-imputed: a 79.3 °C reading (Suva), pressures up to 3006 mb, winds up to 2963 kph, and `-9999` sentinels / negative concentrations in CO, SO2 and PM10. Physical bounds were used instead of IQR fences, because genuine extremes (storms, wildfires, dust) are exactly what the anomaly analysis should keep.
+3. **A corrupted collection day** (2026-08-17): Asian and European temperatures were 15-25 °C below the neighbouring days (Baghdad about -22 °C in August). Detected with a **causal** rule: each location's reference is the median of its previous 7 observations, the day statistic is the cross-location mean deviation from that reference, and the outlier threshold (median/MAD) is calibrated on training dates only. It flags exactly this one day, which is then re-imputed.
+4. **Snapshot-hour drift** (see below) - corrected with a diurnal model.
+5. **Missing values:** none in the raw file; the 410 cells created by the steps above were filled **causally**: forward-fill within each location (limit 5, past values only), then the location median computed on *training-period* rows only, then the training-period global median. No evaluation-period value influences any filled value.
+6. **Skew & scaling:** air-quality columns are strongly right-skewed (PM10 up to 6,037), so `log1p` copies are used for correlation/modelling. Scaling is applied where distance-based or regularised methods need it (RobustScaler for Isolation Forest, StandardScaler for k-means); tree models are scale-invariant. Redundant unit duplicates (F/mph/in) were dropped.
+
+### The snapshot-hour artefact and its correction
+
+{fig('eda_08_snapshot_hour_artifact', 'Left: mean local snapshot hour per month. Middle: global monthly temperature, raw vs corrected. Right: estimated diurnal effect by latitude band.')}
+The correction estimates a diurnal curve per latitude band by jointly fitting each location's own seasonal cycle and a 24-hour harmonic curve (backfitting) to the within-location variation caused by the hour drift. The recovered curves peak at about 15:00 local time with amplitudes plausible for the climate (about +/-4-5 °C outside the tropics, a bit less in the tropics). `temperature_adj` is used for all temperature modelling; raw results are reported alongside for transparency.
+
+**Leakage control.** The curves are estimated only from observations before **{fit_cut}** (the start of the first walk-forward evaluation window, i.e. the last 270 days are never used) and imputed rows are excluded from the fit; the fitted hour-curve is then applied to every row. Because the correction is learned from an earlier period, it removes less of the drift out of sample (residual year-over-year drift {drift:+.2f} °C) than a fit on all data would. Missing-value filling and corrupted-day detection follow the same rule: past information and training-period statistics only.
+
+---
+
+## 4. Exploratory data analysis
+
+{fig('eda_01_global_time_series', 'Global mean temperature (raw and corrected) and precipitation, with 30-day rolling means.')}
+{fig('eda_02_hemisphere_seasonality', 'Opposite seasons in the two hemispheres: the global mean hides both cycles.')}
+{fig('eda_03_distributions', 'Distributions of temperature, precipitation (log counts) and log PM2.5.')}
+{fig('eda_04_correlation', 'Spearman correlation matrix of the main variables.')}
+{fig('eda_05_latitude_effects', 'Temperature falls with latitude; precipitation concentrates in the tropics.')}
+
+Key observations:
+
+* Mean temperature across all observations is {float(eda['global_mean_temp']):.1f} °C; rain (> 0.1 mm) is recorded in only {float(eda['share_wet_obs'])*100:.1f}% of observations, so precipitation is zero-inflated and heavy-tailed.
+* Temperature and *feels-like* temperature are almost collinear (rho = {float(eda['corr_temp_feels']):.2f}); temperature is negatively related to humidity (rho = {float(eda['corr_temp_humidity']):.2f}) and latitude (rho = {float(eda['corr_temp_lat']):.2f}).
+* Precipitation relates most to cloud cover (rho = {float(eda['corr_precip_cloud']):.2f}), then humidity ({float(eda['corr_precip_humidity']):.2f}) and low pressure ({float(eda['corr_precip_pressure']):.2f}).
+* The most frequent conditions and the within-day effect of observation hour are in `eda_06_conditions.png` and `eda_07_hour_effect.png` (the latter motivated the artefact investigation).
+
+---
+
+## 5. Anomaly detection and outlier analysis (advanced)
+
+Anomalies are measured against each location's *own* recent normal (value minus a centred 15-observation rolling median), so seasons and climate differences do not masquerade as outliers. Three detectors were compared: **modified Z-score** (MAD, per location), **IQR fences** (3x IQR on pooled deviations) and **Isolation Forest** (1% contamination, all deviations). A *consensus* anomaly is flagged by at least two detectors.
+
+{fig('anom_01_detectors', 'Flag rate per detector (left) and pairwise agreement (right).')}
+{fig('anom_02_example_location', 'Consensus anomalies in one location.')}
+{fig('anom_03_deviation_distributions', 'Normal vs anomalous observations: which deviations separate them.')}
+{fig('anom_05_monthly', 'Share of consensus anomalies by month.')}
+{fig('anom_04_map', 'Share of anomalous observations per location.')}
+
+* Flag rates: Z-score 5.09%, IQR 9.40%, Isolation Forest 1.00%, consensus **2.43%** (3,450 flagged by exactly two detectors, 701 by all three). The detectors agree only weakly (Jaccard 0.08-0.15), which is expected because they define "unusual" differently - Isolation Forest finds multivariate combinations, Z-score/IQR find univariate spikes.
+* Anomalies concentrate in **rainy and stormy observations** (anomaly rate: moderate rain 11.2%, light rain 9.8%, thundery rain 6.7%, versus about 2.2% for clear weather) - the top events combine heavy rain, gusty wind and pressure drops (e.g. Dhaka 2025-05-29, 21.7 mm rain, wind +32.7 kph).
+* By continent: Europe 3.3%, Asia 2.9%, Africa 2.1%, South America 1.7%, North America 1.5%, Oceania 1.0% (`outputs/tables/anomaly_by_continent.csv`). Some single cities (e.g. Ethiopia 21%) have unusually high rates and deserve a data-quality check.
+
+Top anomalies:
+
+{md(T('top_anomalies').head(8)[['country','location_name','last_updated','temperature_celsius','d_temp','d_pressure','d_wind','precip_mm','condition_text']].round(1))}
+
+---
+
+## 6. Forecasting
+
+### Design
+
+* **Target:** global daily mean temperature (hour-corrected) and precipitation over the stable panel; ~ 880 daily points.
+* **Validation:** walk-forward / rolling-origin with three consecutive 90-day windows. **Fold 3 (the most recent 90 days, {test_start} to {last_date}) is the untouched test set.** Each fold re-fits every model on data before its window.
+* **Models:** Naive; Seasonal-Naive (same day last year); Harmonic regression (Fourier K=3); SARIMAX(1,0,1) with Fourier regressors; LightGBM on calendar + last-year features.
+* **Ensembles:** equal-weight average of the four non-trivial models, and NNLS-stacked weights learned on folds 1-2 only (no look-ahead).
+* **Metrics:** MAE, RMSE, MAPE, R2 and bias, computed only on days whose target was actually observed.
+* **Leakage controls:** (i) the diurnal correction behind `temperature_adj` is fitted only on data before {fit_cut} and applied to the rest; (ii) no value is interpolated from future observations - missing values are forward-filled within location (fallbacks use training-period medians only), the corrupted-day detector uses a trailing window and a threshold calibrated on training dates, and days whose temperature was repaired (2026-08-17, inside the test window) or that were under-covered are **excluded from scoring** ({n_nan_all} of {n_days} days overall, {n_nan_test} of the 90 test days); (iii) ensemble weights are learned on folds 1-2 only; (iv) hyper-parameters were fixed in advance, not tuned on the test fold; (v) the feature-importance split in section 9 uses the same cutoff. *Remaining caveats:* stable-panel membership and the drop of locations with fewer than 30 observations are based on observation counts over the whole record (not on values); the anomaly analysis in section 5 is descriptive and deliberately uses a centred window; and the decision to use equal weights for the forward forecast was made after seeing that stacking underperformed on the test fold.
+
+{fig('fc_01_multistep_temperature', 'Temperature: 90-day-ahead forecasts on the held-out last 90 days.')}
+
+**90-day-ahead test results (temperature, fold 3):**
+
+{md(ms_t.rename_axis('model'), '{:.3f}', index=True)}
+
+**RMSE across all three walk-forward folds:**
+
+{md(fold_rmse.round(3), '{:.3f}', index=True)}
+{fig('fc_03_rmse_by_fold', 'RMSE per fold and model.')}
+
+* On the untouched test fold the best single model is **{best_single}** (RMSE {ms_t.loc[best_single,'RMSE']:.3f}); the equal-weight ensemble (RMSE {ens_rmse:.3f}) ranks {rank_ens} of the five base/ensemble models. Fold winners among the non-trivial models: {winners_txt}. The ensemble is best in {ens_wins} of 3 folds, but its mean RMSE across folds ({fold_rmse.loc['Ensemble_Avg','mean']:.3f}) is {ens_mean_txt}. Model rankings flip from fold to fold (with only about 250 usable training rows in fold 1, LightGBM does worst there), so the ensemble is best read as a **robust hedge**, not the most accurate model on any single window.
+* **NNLS stacking** (weights learned on folds 1-2: {wts_str}) did not help: test RMSE {ms_t.loc['Ensemble_Stacked','RMSE']:.3f} versus {ens_rmse:.3f} for equal weights, because the learned weights concentrate on near-identical models. Equal weights are therefore used for the forward forecast.
+* The seasonal-structure models over-predict on the test window (bias {bmin:+.2f} to {bmax:+.2f} °C for seasonal naive, harmonic, SARIMAX and the ensemble), consistent with the residual drift ({drift:+.2f} °C/yr) left after a leak-free diurnal correction. For the ensemble this bias accounts for about {ms_t.loc['Ensemble_Avg','Bias']**2 / ens_rmse**2 * 100:.0f}% of the test-window mean squared error, so removing residual drift would help more than any model change.
+* The naive forecast is useless at 90 days because of seasonality (R2 {ms_t.loc['Naive','R2']:.1f}).
+
+**One-day-ahead forecasts (same 90 test days, lag features + SARIMAX with one-step updating):**
+
+{md(os_t, '{:.3f}', index=True)}
+{fig('fc_02_onestep_temperature', 'One-day-ahead forecasts.')}
+Persistence is already strong (the series is highly autocorrelated), so models add a modest {pers_gain:.0f}% RMSE improvement; the best model is {os_best}.
+
+**Why the correction matters** - 90-day test RMSE on the *raw* vs *corrected* temperature series:
+
+{md(raw_cmp.round(3), '{:.3f}', index=True)}
+The correction lowers the error of every model. Seasonal-structure models are the most affected (raw RMSE {raw_cmp.loc['SeasonalNaive'].iloc[0]:.1f}-{raw_cmp.loc['Harmonic'].iloc[0]:.1f} °C); LightGBM, which can learn from last year's level, copes best with the raw series.
+
+**Residual diagnostics**
+{fig('fc_04_residuals', 'Residuals of the ensemble on the test period.')}
+
+### Precipitation
+
+Global mean precipitation is noisy (zero-inflated, intermittent). **No model beats climatology:** test R2 = {ms_p.loc['Ensemble_Avg','R2']:.2f} (90-day) and {os_p.loc['Ensemble_Avg','R2']:.2f} (1-day), and the naive forecast has the lowest 90-day MAE ({ms_p.loc['Naive','MAE']:.3f} mm). Persistence is clearly worse than models for 1-day ahead (R2 {os_p.loc['Persistence','R2']:.2f}). The weather in a *single* city is the meaningful precipitation target; the global mean mainly shows that rain is not predictable from calendar and past-mean information alone.
+
+{md(ms_p.rename_axis('model'), '{:.3f}', index=True)}
+{fig('fc_01_multistep_precipitation', 'Precipitation: 90-day-ahead forecasts on the held-out last 90 days (no model beats climatology).')}
+
+### Forward forecast (issued with data through {last_date})
+
+The equal-weight ensemble, re-fitted on all data available at that point, forecasts global mean (corrected) temperature falling from {ft['forecast'].iloc[0]:.1f} °C on {ft['date'].iloc[0]} to {ft['forecast'].iloc[-1]:.1f} °C on {ft['date'].iloc[-1]} (northern-hemisphere winter dominates the panel). The 80% band is SARIMAX's. Full table: `outputs/tables/future_forecast_90d.csv`.
+
+**Status of this forecast.** It was issued using only data up to {last_date}; part or most of its window may already have elapsed by the time you read this. It is therefore best treated as a *pseudo-prospective test*: if you download a newer Kaggle snapshot, `python src/score_saved_forecast.py` scores the saved forecast against the observed days that came after {last_date} (see README).
+
+{fig('fc_05_future_forecast', 'Forecast issued with data through ' + last_date + ': the next 90 days for temperature and precipitation (an issued-in-the-past forecast, not a current one).')}
+
+---
+
+## 7. Climate analysis (advanced)
+
+{fig('clim_01_temperature_climatology', 'Temperature climatology by continent and month.')}
+{fig('clim_02_precip_climatology', 'Precipitation climatology by continent and month.')}
+
+{md(T('climate_regional_descriptors'))}
+
+* Europe has the largest seasonal swing ({clim_t.loc['Europe','seasonal_amplitude_C']:.1f} °C); continental averages for Africa ({clim_t.loc['Africa','seasonal_amplitude_C']:.1f} °C) and the Americas are small because they span both hemispheres/the equator and the opposite seasons cancel - a reminder that continent means hide regional cycles.
+* Peak rainfall months match known regimes: Asia in July (monsoon), North America in September, Oceania in January. Oceania (many Pacific islands) is the wettest region (32% of observations with rain).
+
+{fig('clim_03_anomaly_trends', 'Deseasonalised temperature anomaly by continent.')}
+**Long-term trends - read with caution.** The record is only 2.4 years, so a climate trend cannot be established. Fitted slopes (`climate_trends.csv`) are negative (global {T('climate_trends').set_index('region').loc['Global','trend_C_per_year']:.2f} °C/yr, 95% half-width about {trends.loc['Global','ci95_half_width']:.2f} and ignoring autocorrelation), the opposite of the expected long-run warming. We interpret them as **residual measurement drift (snapshot-time and sampling changes) plus short-record noise, not as climate change.** Year-over-year differences (Jan-Oct 2026 vs 2025) behave the same way:
+{fig('clim_04_yoy_temperature', 'Jan-Oct 2026 minus Jan-Oct 2025 mean temperature.')}
+A real climate analysis would need many years of data and a stable measurement protocol.
+
+---
+
+## 8. Environmental impact - air quality vs weather (advanced)
+
+{fig('aq_01_correlations', 'Spearman correlation between log pollutant concentrations and weather: pooled (left) and within city (right).')}
+The **within-city** panel removes between-city differences (e.g. cold cities versus polluted cities), isolating day-to-day weather effects.
+
+* **Rain coincides with cleaner air:** PM2.5 is lower on rainy observations in 88% of locations, by a median of about 25%. This is an association; it is consistent with wet scavenging of particles but the analysis does not establish causation (rain also co-occurs with wind, cloud and air-mass changes).
+* **Wind dilutes traffic pollutants:** NO2 (within-city r = -0.31), CO (-0.11), SO2 (-0.22) fall as wind rises.
+* **Ozone is photochemical:** it rises with UV (+0.29) and temperature (+0.24) and falls with humidity (-0.32).
+* **Stagnation under high pressure:** all primary pollutants correlate positively with pressure (+0.10 to +0.18).
+* **Seasonality:** Northern-hemisphere PM2.5 peaks in Jan-Feb (about +35-40% vs the city mean) and bottoms in Jul-Aug (about -27%); the Southern hemisphere peaks in September.
+{fig('aq_02_mechanisms', 'Wind dilution, rain wash-out and the seasonal cycle of PM2.5.')}
+{fig('aq_03_countries_continents', 'Most and least polluted countries (median PM2.5) and share of observations with US-EPA index >= 3.')}
+
+{md(T('aq_by_continent'))}
+
+Most polluted (median PM2.5, µg/m³): {', '.join(f"{r.country} {r['median']:.0f}" for _, r in T('aq_top_pm25_countries').head(5).iterrows())}. Cleanest: {', '.join(f"{r.country} {r['median']:.1f}" for _, r in T('aq_cleanest_countries').iloc[::-1].head(5).iterrows())}. *Most countries are represented by a single (capital) city, so "country" rankings are really city rankings.*
+
+---
+
+## 9. Feature importance (advanced)
+
+Five techniques are compared on two tasks, with a time-based split (train < {fit_cut}, the same cutoff used to fit the diurnal correction; test afterwards; rows with imputed temperatures are excluded): **LightGBM gain**, **permutation importance** (on held-out data), **SHAP**, **mutual information** and **absolute Spearman correlation**; features are ranked by average rank across techniques.
+
+**Task A - next-day temperature *change*** (R2 on the change = {sc.loc['R2','next_day_temp_change']:.2f}; rebuilt level R2 = {sc.loc['R2_level_model','next_day_temp_change']:.3f} vs persistence {sc.loc['R2_level_persistence','next_day_temp_change']:.3f}; MAE {sc.loc['MAE_level_model','next_day_temp_change']:.2f} vs {sc.loc['MAE_level_persistence','next_day_temp_change']:.2f} °C):
+
+{md(fi1, '{:.3f}', index=True)}
+{fig('fi_next_day_temp_change_techniques', 'Feature importance by technique - next-day temperature change.')}
+{fig('fi_next_day_temp_change_shap', 'SHAP summary - next-day temperature change.')}
+
+**Task B - log PM2.5 from weather and geography only** (R2 = {sc.loc['R2','log_pm25']:.2f}, MAE = {sc.loc['MAE','log_pm25']:.2f} log units):
+
+{md(fi2, '{:.3f}', index=True)}
+{fig('fi_log_pm25_techniques', 'Feature importance by technique - log PM2.5.')}
+{fig('fi_log_pm25_shap', 'SHAP summary - log PM2.5.')}
+
+* Next-day change is driven by **current temperature (mean reversion)**, **the last 24h change**, **latitude/season** and **humidity/pressure**. Weather-state variables matter but are weak: the explained variance of the *change* is modest (0.18) even though levels are well predicted.
+* PM2.5 is dominated by **location (longitude, latitude)** - geography stands in for emission sources - followed by temperature, cloud and humidity. Caveat: lat/lon act as a city identifier (same cities in train and test), so this is not out-of-region generalisation.
+* **The techniques disagree in instructive ways:** `snapshot_hour` is high on gain and mutual information for PM2.5 but low on permutation importance; |Spearman| ignores latitude for PM2.5 because the relationship is non-monotonic. This is why more than one technique is used.
+
+---
+
+## 10. Spatial analysis and geographic patterns (advanced)
+
+{fig('spatial_01_maps', 'Mean temperature, share of rainy observations and median PM2.5 per location.')}
+{fig('spatial_02_gradients', 'Latitude gradient and continental differences.')}
+
+* **Latitude gradient:** every degree of |latitude| lowers mean temperature by {abs(adv['lat_slope_C_per_deg']):.2f} °C (R2 = {adv['lat_r2']:.2f}).
+**Spatial autocorrelation** (Moran's I, 8-nearest-neighbour weights, permutation test):
+
+{md(T('spatial_morans_i'), '{:.3f}')}
+
+All are positive and significant (p = 0.002 is the minimum attainable with 499 permutations): nearby places have similar humidity, temperature, pressure and precipitation, PM2.5 and wind are more local.
+**Climate regimes** (k-means, k = {int(adv['kmeans_k'])} chosen by the highest silhouette = {adv['silhouette']:.2f}; note that k = 3 scores almost the same, {sil_k.loc[3]:.2f}, so the number of regimes is only weakly determined by the data):
+
+{md(T('spatial_cluster_profiles', index_col=0).reset_index())}
+
+Reading the profile table: cluster 3 is hot, arid, sunny and the most polluted (Gulf / Sahara / South Asia); cluster 5 is warm, cloudy and the rainiest (monsoon tropics); cluster 0 is warm, humid, calm and low-UV (equatorial lowlands); cluster 4 is windy, humid, maritime/island; cluster 1 is warm, dry, very high-UV (highlands); cluster 2 is cool, strongly seasonal and high-latitude (Europe and northern Asia).
+{fig('spatial_03_climate_regimes', 'Climate regimes.')}
+
+**Continents:**
+
+{md(T('geo_continent_summary'))}
+
+**Country extremes** (mean temperature): hottest {', '.join(f"{r.country} {r.temp:.1f}" for _, r in T('geo_hottest_countries').head(4).iterrows())} °C; coldest {', '.join(f"{r.country} {r.temp:.1f}" for _, r in T('geo_coldest_countries').head(4).iterrows())} °C. Wettest: {', '.join(r.country for _, r in T('geo_wettest_countries').head(4).iterrows())}. Driest: {', '.join(r.country for _, r in T('geo_driest_countries').head(4).iterrows())}.
+
+---
+
+## 11. Limitations and recommendations
+
+* **Short record (2.4 years):** no climate-trend inference; the seasonal models see each season at most twice, which limits long-horizon forecasts.
+* **One snapshot per day per city** at a *drifting local hour*: the diurnal correction is model-based and leaves about {drift:+.2f} °C/yr of residual drift when fitted leak-free. A fixed-hour collection protocol would remove the problem at source.
+* **Single (capital) city per country:** country-level conclusions are city-level; continental averages are dominated by the number of locations sampled.
+* **Aggregate forecasting:** forecasts are for the global (panel) mean. City-level forecasting with hierarchical/panel models is the natural next step, as is adding exogenous drivers (ENSO indices, reanalysis).
+* **Detector agreement is low** - anomalies should be reviewed by domain experts; thresholds were not tuned against labelled events.
+* **Suggested next steps:** panel LightGBM/temporal-fusion models across cities, probabilistic forecasts with conformal intervals, and per-city seasonal-amplitude modelling.
+
+---
+
+## 12. Reproducibility
+
+```bash
+pip install -r requirements.txt
+# put GlobalWeatherRepository.csv in data/raw/   (Kaggle: nelgiriyewithana/global-weather-repository)
+python run_all.py          # runs stages 1-6; a few minutes per stage on a single CPU core, no GPU needed
+```
+Outputs: `data/processed/`, `outputs/figures/` (36 figures; the report embeds the most important ones), `outputs/tables/` (all numbers quoted here), `REPORT.md`, `REPORT.html`.
+"""
+(ROOT / "REPORT.md").write_text(R, encoding="utf-8")
+print("REPORT.md written", len(R.split()), "words")

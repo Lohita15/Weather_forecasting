@@ -1,0 +1,4 @@
+,flag_z,flag_iqr,flag_iso
+flag_z,1.0,0.154,0.077
+flag_iqr,0.154,1.0,0.093
+flag_iso,0.077,0.093,1.0

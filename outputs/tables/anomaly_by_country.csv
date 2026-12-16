@@ -1,0 +1,186 @@
+country,anomaly_rate_pct,n_anomalies,n_obs
+Ethiopia,21.26,186,875
+Mexico,11.9,104,874
+Slovenia,10.82,95,878
+Norway,8.34,76,911
+Kyrgyzstan,7.64,67,877
+Israel,7.41,65,877
+Uzbekistan,6.94,61,879
+Morocco,6.51,57,876
+Syria,6.5,57,877
+Tajikistan,6.28,55,876
+Kenya,6.26,55,878
+Mongolia,5.47,48,877
+Afghanistan,5.47,48,878
+Iceland,5.25,46,876
+Armenia,5.24,46,878
+Turkmenistan,5.13,45,877
+Bosnia and Herzegovina,5.13,45,878
+Russia,5.01,46,919
+Canada,4.79,42,876
+Croatia,4.69,41,875
+Jordan,4.68,41,877
+Italy,4.67,41,878
+North Macedonia,4.59,40,872
+Eswatini,4.56,34,745
+Egypt,4.45,39,876
+Portugal,4.45,39,877
+Algeria,4.34,38,876
+New Zealand,4.33,38,877
+Montenegro,4.11,36,876
+United States of America,4.11,35,852
+Vatican City,4.1,36,879
+Bulgaria,4.09,83,2027
+China,4.0,35,875
+Kazakhstan,4.0,35,876
+South Korea,3.99,35,878
+San Marino,3.89,34,874
+Georgia,3.77,33,875
+Iran,3.74,64,1711
+Venezuela,3.65,32,876
+Oman,3.64,32,878
+Spain,3.53,31,878
+Hungary,3.43,35,1020
+Kuwait,3.42,30,876
+Lesotho,3.42,30,876
+Australia,3.42,30,877
+Uruguay,3.42,30,877
+North Korea,3.31,29,875
+Japan,3.3,29,879
+Switzerland,3.23,30,928
+Vietnam,3.16,42,1330
+Monaco,3.09,27,874
+Chile,3.09,27,875
+Andorra,3.08,27,878
+Burundi,3.07,27,879
+Greece,2.97,26,874
+Luxembourg,2.97,26,875
+Namibia,2.96,26,878
+Malawi,2.96,26,878
+Latvia,2.85,25,877
+Saudi Arabia,2.85,25,877
+Lebanon,2.85,25,877
+Denmark,2.74,24,876
+Lithuania,2.74,24,877
+Guinea-Bissau,2.74,24,877
+Serbia,2.73,24,878
+Turkey,2.63,46,1752
+Albania,2.62,23,877
+India,2.62,23,877
+Uganda,2.62,23,878
+Zambia,2.62,23,878
+Finland,2.62,23,878
+Cyprus,2.62,23,878
+Bolivia,2.52,44,1744
+Djibouti,2.51,22,875
+Pakistan,2.51,22,876
+Ukraine,2.5,22,879
+Paraguay,2.42,20,825
+Cambodia,2.4,21,875
+Estonia,2.39,21,877
+Azerbaijan,2.39,21,877
+South Africa,2.39,21,878
+Rwanda,2.39,21,878
+Sweden,2.28,20,877
+Iraq,2.28,20,879
+Belgium,2.27,37,1631
+Argentina,2.17,19,876
+United Kingdom,2.17,19,876
+Mali,2.17,19,877
+Poland,2.16,19,879
+Ireland,2.06,18,875
+Romania,2.05,18,876
+Zimbabwe,2.05,18,876
+Philippines,2.05,18,876
+Liechtenstein,2.05,18,877
+Slovakia,2.05,18,878
+Bahamas,1.95,17,872
+Cuba,1.95,17,874
+France,1.94,17,877
+Belarus,1.94,17,877
+Bhutan,1.83,16,876
+Bangladesh,1.82,16,877
+Nepal,1.82,16,877
+Madagascar,1.8,24,1336
+Thailand,1.77,31,1754
+Mauritania,1.71,15,877
+Austria,1.71,15,877
+Tanzania,1.71,15,877
+Netherlands,1.71,15,878
+Niger,1.71,15,878
+Gambia,1.6,14,874
+Tunisia,1.48,13,876
+Central African Republic,1.48,13,877
+Germany,1.48,13,878
+Malta,1.48,13,879
+Myanmar,1.39,12,862
+Jamaica,1.37,12,875
+Czechia,1.37,12,876
+Botswana,1.37,12,877
+United Arab Emirates,1.37,12,878
+Chad,1.37,12,879
+Mozambique,1.25,11,878
+Guatemala,1.15,10,871
+DR Congo,1.14,10,875
+Burkina Faso,1.14,10,878
+Bahrain,1.14,10,878
+Yemen,1.14,10,880
+Tonga,1.03,9,874
+Sudan,1.03,18,1751
+Saint Kitts and Nevis,1.03,9,876
+Nigeria,1.03,9,878
+Costa Rica,0.94,8,854
+Samoa,0.92,8,872
+Dominica,0.92,8,873
+Trinidad and Tobago,0.91,8,875
+Fiji,0.91,8,878
+Cabo Verde,0.91,8,878
+Cameroon,0.83,7,843
+Sri Lanka,0.8,7,878
+Grenada,0.69,6,872
+Antigua and Barbuda,0.69,6,874
+Congo (Republic),0.69,6,875
+Barbados,0.68,6,876
+Guinea,0.68,6,877
+Eritrea,0.68,6,879
+El Salvador,0.57,5,871
+Honduras,0.57,5,873
+Timor-Leste,0.57,5,874
+Palau,0.48,4,840
+Haiti,0.46,4,875
+Qatar,0.46,4,876
+Benin,0.46,4,877
+Tuvalu,0.46,4,877
+Singapore,0.46,4,878
+Vanuatu,0.46,4,878
+Senegal,0.4,4,1010
+Brazil,0.34,3,872
+Belize,0.34,3,873
+Micronesia,0.34,3,875
+Mauritius,0.34,3,877
+Malaysia,0.34,3,877
+Marshall Islands,0.34,3,878
+Sierra Leone,0.23,2,875
+Brunei,0.23,2,876
+Somalia,0.23,2,876
+Indonesia,0.23,4,1753
+Saint Lucia,0.23,2,877
+Solomon Islands,0.23,2,878
+Papua New Guinea,0.23,2,878
+Equatorial Guinea,0.23,2,879
+Nicaragua,0.11,1,872
+Maldives,0.11,1,873
+Peru,0.11,1,873
+Ecuador,0.11,1,873
+Guyana,0.11,1,874
+Panama,0.11,1,875
+Dominican Republic,0.11,1,875
+Suriname,0.11,1,875
+Saint Vincent and the Grenadines,0.11,1,876
+Comoros,0.11,1,876
+Angola,0.11,1,878
+Kiribati,0.0,0,876
+Liberia,0.0,0,877
+Ghana,0.0,0,879
+Gabon,0.0,0,877
+Seychelles,0.0,0,875

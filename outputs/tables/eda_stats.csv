@@ -1,0 +1,17 @@
+,value
+n_rows,170662
+n_locations,227
+n_countries,186
+date_min,2024-05-16
+date_max,2026-10-13
+global_mean_temp,21.45
+share_wet_obs,0.1606
+corr_temp_feels,0.973
+corr_temp_humidity,-0.323
+corr_temp_lat,-0.36
+corr_precip_humidity,0.36
+corr_precip_cloud,0.527
+corr_precip_pressure,-0.215
+stable_panel_locations,182
+daily_temp_min,13.64
+daily_temp_max,27.8

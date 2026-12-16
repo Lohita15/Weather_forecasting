@@ -1,0 +1,8 @@
+region,trend_C_per_year,ci95_half_width,r,months
+Africa,-0.549,0.139,-0.826,30
+Asia,-0.092,0.277,-0.122,30
+Europe,-0.672,0.367,-0.561,30
+North America,-0.494,0.135,-0.804,30
+Oceania,-0.751,0.209,-0.8,30
+South America,-0.258,0.213,-0.408,30
+Global,-0.449,0.142,-0.76,30
